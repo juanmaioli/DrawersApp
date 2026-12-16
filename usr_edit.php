@@ -1,18 +1,19 @@
 <?php 
 include("head.php");
-$id = $_POST["id"];
-$conn = new mysqli($db_server, $db_user,$db_pass,$db_name,$db_serverport);
+$id = (int) ($_POST["id"] ?? 0);
+$conn = new mysqli($db_server, $db_user, $db_pass, $db_name, $db_serverport);
 
-mysqli_set_charset($conn,'utf8');
+mysqli_set_charset($conn, 'utf8');
 mb_internal_encoding('UTF-8');
 mb_http_output('UTF-8');
 
-$sql = "SELECT * FROM " . $table_pre . "usr where usr_id= '". $id . "'";
-$result = $conn->query($sql);
+$stmt = $conn->prepare("SELECT * FROM " . $table_pre . "usr WHERE usr_id = ?");
+$stmt->bind_param("i", $id);
+$stmt->execute();
+$result = $stmt->get_result();
 
-if (mysqli_num_rows($result) == true) {
-  while($row = $result->fetch_assoc())
-    {
+if ($result && $result->num_rows > 0) {
+    while ($row = $result->fetch_assoc()) {
         $usr_id = $row["usr_id"];
         $usr_name = $row["usr_name"];
         $usr_lastname = $row["usr_lastname"];
@@ -24,7 +25,7 @@ if (mysqli_num_rows($result) == true) {
         $usr_right = $row["usr_right"];
     }
 }
-
+$stmt->close();
 $conn->close();
 ?>
 <!-- Container -->

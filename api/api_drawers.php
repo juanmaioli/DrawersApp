@@ -5,26 +5,33 @@ mb_internal_encoding('UTF-8');
 mb_http_output('UTF-8');
 $usr_timezone = -3;
 include("../config.php");
-$conn = new mysqli($db_server, $db_user,$db_pass,$db_name,$db_serverport);
-mysqli_set_charset($conn,'utf8');
-$fecha = date("Y-m-d H:i:s");
-$date = new DateTime($fecha);
-$date->setTimezone(new DateTimeZone($usr_timezone));
-$nuevoAnio =  $date->format('Y');
-$nuevoMes =  $date->format('n');
-$nuevoDia =  $date->format('d');
-$nuevoHora =  $date->format('H');
-$tipoSql = $_GET['id'];
-$parametro = explode("-",$tipoSql);
-$tarea = $parametro[0];
-  switch ($tarea) {
+$conn = new mysqli($db_server, $db_user, $db_pass, $db_name, $db_serverport);
+mysqli_set_charset($conn, 'utf8');
+
+$tipoSql = $_GET['id'] ?? '';
+$parametro = explode("-", $tipoSql);
+$tarea = $parametro[0] ?? '';
+$p1 = $parametro[1] ?? '';
+$p2 = $parametro[2] ?? '';
+
+$sql = "";
+$types = "";
+$params = [];
+
+switch ($tarea) {
     case 'list':
-      if($parametro[2] == 0){
-        $whereClause =" WHERE drawer_owner = $parametro[1] AND drawer_delete = 0 ";
-      }else{
-        $whereClause =" WHERE drawer_owner = $parametro[1] AND drawer_delete = 0 AND drawer_category = $parametro[2] ";
-      }
-      $sql  = "SELECT
+        $ownerId = (int) $p1;
+        $catId = (int) $p2;
+        if ($catId === 0) {
+            $whereClause = " WHERE drawer_owner = ? AND drawer_delete = 0 ";
+            $types = "i";
+            $params = [$ownerId];
+        } else {
+            $whereClause = " WHERE drawer_owner = ? AND drawer_delete = 0 AND drawer_category = ? ";
+            $types = "ii";
+            $params = [$ownerId, $catId];
+        }
+        $sql = "SELECT
       drawers_category.category_name,
       drawers_category.category_color,
       drawers_drawer.drawer_id,
@@ -41,9 +48,11 @@ $tarea = $parametro[0];
       LEFT JOIN drawers_category ON drawers_drawer.drawer_category = drawers_category.category_id
       $whereClause
       ORDER BY drawer_name";
-      break;
+        break;
     case 'view':
-      $sql = "SELECT
+        $types = "i";
+        $params = [(int) $p1];
+        $sql = "SELECT
       drawers_drawer.drawer_id,
       drawers_drawer.drawer_name,
       drawers_drawer.drawer_category,
@@ -57,17 +66,12 @@ $tarea = $parametro[0];
       drawers_drawer.drawer_delete,
       drawers_category.category_name,
       drawers_category.category_color
-    FROM
-      drawers_drawer
-      INNER JOIN
-      drawers_category
-      ON
-        drawers_drawer.drawer_category = drawers_category.category_id
-    WHERE
-      drawer_id =". $parametro[1];
-      break;
+    FROM drawers_drawer
+    INNER JOIN drawers_category ON drawers_drawer.drawer_category = drawers_category.category_id
+    WHERE drawer_id = ?";
+        break;
     case 'categorylist':
-      $sql = "SELECT
+        $sql = "SELECT
       drawers_category.category_id,
       drawers_category.category_name,
       drawers_category.category_color,
@@ -75,15 +79,15 @@ $tarea = $parametro[0];
       ( SELECT count(*) AS total FROM drawers_drawer WHERE drawer_category = drawers_category.category_id GROUP BY drawer_category ) AS DrawersPerCategory,
       ( SELECT sum( total_price ) FROM total_price WHERE category = drawers_category.category_id GROUP BY category  ) AS DrawersPrice
     FROM drawers_category ORDER BY category_name";
-      break;
+        break;
     case 'categoryview':
-      $sql = "SELECT
-      drawers_category.category_id,
-      drawers_category.category_name,
-      drawers_category.category_color
-      FROM drawers_category WHERE category_id = $parametro[1]";
-      break;
-      case 'itemview':
+        $types = "i";
+        $params = [(int) $p1];
+        $sql = "SELECT category_id, category_name, category_color FROM drawers_category WHERE category_id = ?";
+        break;
+    case 'itemview':
+        $types = "i";
+        $params = [(int) $p1];
         $sql = "SELECT
         drawers_items.item_id,
         drawers_items.item_drawer,
@@ -99,20 +103,14 @@ $tarea = $parametro[0];
         drawers_category.category_name,
         drawers_category.category_color,
         drawers_drawer.drawer_name
-      FROM
-        drawers_items
-        INNER JOIN
-        drawers_category
-        ON
-          drawers_items.item_category = drawers_category.category_id
-        INNER JOIN
-        drawers_drawer
-        ON
-          drawers_items.item_drawer = drawers_drawer.drawer_id
-      WHERE
-        item_id = $parametro[1]";
+      FROM drawers_items
+      INNER JOIN drawers_category ON drawers_items.item_category = drawers_category.category_id
+      INNER JOIN drawers_drawer ON drawers_items.item_drawer = drawers_drawer.drawer_id
+      WHERE item_id = ?";
         break;
-      case 'itemlist':
+    case 'itemlist':
+        $types = "ii";
+        $params = [(int) $p1, (int) $p2];
         $sql = "SELECT
           drawers_category.category_name,
           drawers_category.category_color,
@@ -127,24 +125,22 @@ $tarea = $parametro[0];
           drawers_items.item_owner,
           drawers_items.item_update,
           drawers_items.item_date
-        FROM
-          drawers_items
-          INNER JOIN
-          drawers_category
-          ON
-            drawers_items.item_category = drawers_category.category_id
-        WHERE
-          item_drawer = $parametro[1] AND
-          item_owner = $parametro[2] AND
-          item_delete = 0
-        ORDER BY
-          item_name ASC";
+        FROM drawers_items
+        INNER JOIN drawers_category ON drawers_items.item_category = drawers_category.category_id
+        WHERE item_drawer = ? AND item_owner = ? AND item_delete = 0
+        ORDER BY item_name ASC";
         break;
-      case 'itemsall':
-        if($parametro[2] == 0){
-          $whereClause =" WHERE item_owner = $parametro[1] AND item_delete = 0";
-        }else{
-          $whereClause =" WHERE item_owner = $parametro[1] AND item_delete = 0 AND item_category = $parametro[2] ";
+    case 'itemsall':
+        $ownerId = (int) $p1;
+        $catId = (int) $p2;
+        if ($catId === 0) {
+            $whereClause = " WHERE item_owner = ? AND item_delete = 0";
+            $types = "i";
+            $params = [$ownerId];
+        } else {
+            $whereClause = " WHERE item_owner = ? AND item_delete = 0 AND item_category = ? ";
+            $types = "ii";
+            $params = [$ownerId, $catId];
         }
         $sql = "SELECT
         drawers_category.category_name,
@@ -171,59 +167,72 @@ $tarea = $parametro[0];
       $whereClause
       ORDER BY item_name ASC";
         break;
-      case 'search':
-        $sql = "SELECT * FROM drawers_items WHERE ";
-        break;
-      case 'totalprice':
+    case 'totalprice':
         $sql = "SELECT sum(total_price) as total FROM total_price";
         break;
-      case 'categoryprice':
-        $sql = "SELECT drawers_category.category_name AS Categoria, drawers_category.category_id AS ID, ( SELECT sum( total_price ) FROM total_price WHERE category = drawers_category.category_id GROUP BY category ) AS category_price FROM drawers_items INNER JOIN drawers_category ON drawers_items.item_category = drawers_category.category_id GROUP BY item_category ORDER BY category_price DESC LIMIT $parametro[1]";
+    case 'categoryprice':
+        $limit = max(1, min(100, (int) $p1));
+        $sql = "SELECT drawers_category.category_name AS Categoria, drawers_category.category_id AS ID, ( SELECT sum( total_price ) FROM total_price WHERE category = drawers_category.category_id GROUP BY category ) AS category_price FROM drawers_items INNER JOIN drawers_category ON drawers_items.item_category = drawers_category.category_id GROUP BY item_category ORDER BY category_price DESC LIMIT $limit";
         break;
-      case 'categorytotal':
-        $sql = "SELECT drawers_category.category_name as Categoria, drawers_category.category_id AS ID,sum(item_amount) AS Total FROM drawers_items INNER JOIN drawers_category ON drawers_items.item_category = drawers_category.category_id GROUP BY item_category order by total desc limit $parametro[1]";
+    case 'categorytotal':
+        $limit = max(1, min(100, (int) $p1));
+        $sql = "SELECT drawers_category.category_name as Categoria, drawers_category.category_id AS ID, sum(item_amount) AS Total FROM drawers_items INNER JOIN drawers_category ON drawers_items.item_category = drawers_category.category_id GROUP BY item_category ORDER BY total DESC LIMIT $limit";
         break;
-      case 'bookmarks':
+    case 'bookmarks':
         $sql = "SELECT * FROM drawers_fav WHERE fav_delete = 0 ORDER BY fav_title";
         break;
-      case 'bookmarksdel':
+    case 'bookmarksdel':
         $sql = "SELECT * FROM drawers_fav ORDER BY fav_title";
         break;
-      case 'deleteBookmark':
-        $sql = "UPDATE drawers_fav SET fav_delete = 1 WHERE fav_mla =  '$parametro[1]'";
-        $result = $conn->query($sql);
+    case 'deleteBookmark':
+        $stmt = $conn->prepare("UPDATE drawers_fav SET fav_delete = 1 WHERE fav_mla = ?");
+        $stmt->bind_param("s", $p1);
+        $stmt->execute();
+        $stmt->close();
         $sql = "";
         break;
-      case 'restoreBookmark':
-        $sql = "UPDATE drawers_fav SET fav_delete = 0 WHERE fav_mla =  '$parametro[1]'";
-        $result = $conn->query($sql);
+    case 'restoreBookmark':
+        $stmt = $conn->prepare("UPDATE drawers_fav SET fav_delete = 0 WHERE fav_mla = ?");
+        $stmt->bind_param("s", $p1);
+        $stmt->execute();
+        $stmt->close();
         $sql = "";
         break;
-      case 'clearBookmark':
-        $sql = "TRUNCATE TABLE  drawers_fav";
+    case 'clearBookmark':
+        session_start();
+        if (!empty($_SESSION['loggedin'])) {
+            $conn->query("TRUNCATE TABLE drawers_fav");
+        }
+        $sql = "";
         break;
-      case 'brandlist':
+    case 'brandlist':
         $sql = "SELECT * FROM drawers_brand ORDER BY brand_name";
         break;
-      case 'brandlistAdd':
-        // $newItem =  ucwords($parametro[1]);
-        // $sql = "INSERT INTO drawers_brand (brand_name) VALUES('$newItem')";
-        // $result = $conn->query($sql);
-        // $sql = "SELECT max(brand_id) as newItemID FROM drawers_brand";
-        break;
-      default:$sql  = "";
-  }
+    default:
+        $sql = "";
+}
 
-  if (strlen($sql) > 5){
-      $result = $conn->query($sql);
-      $dataCount = mysqli_num_rows($result);
-      $rawdata = array();
-    $i=0;
-      while($row = mysqli_fetch_assoc($result))
-      {
-        $rawdata[$i] = $row;
-        $i++;
-      }
-  echo json_encode($rawdata,JSON_UNESCAPED_UNICODE);
-  $conn->close();
-  }
+if (strlen($sql) > 5) {
+    if ($types !== "") {
+        $stmt = $conn->prepare($sql);
+        $stmt->bind_param($types, ...$params);
+        $stmt->execute();
+        $result = $stmt->get_result();
+    } else {
+        $result = $conn->query($sql);
+    }
+
+    $rawdata = [];
+    if ($result) {
+        while ($row = $result->fetch_assoc()) {
+            $rawdata[] = $row;
+        }
+    }
+    if (isset($stmt)) {
+        $stmt->close();
+    }
+    echo json_encode($rawdata, JSON_UNESCAPED_UNICODE);
+}
+
+$conn->close();
+?>

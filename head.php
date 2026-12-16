@@ -37,10 +37,12 @@ $dateShow = new DateTime(date("Y-m-d H:i:s"));
 $dateForm = $dateShow->format('Y-m-d');
 $dateShow = $dateShow->format('Y-m-d H:i:s');
 //Usuario
-$sql = "SELECT * FROM " . $table_pre . "usr where usr_email = '" . $usuarioMail . "'";
-$result = $conn->query($sql);
+$stmtUsr = $conn->prepare("SELECT * FROM " . $table_pre . "usr WHERE usr_email = ? LIMIT 1");
+$stmtUsr->bind_param("s", $usuarioMail);
+$stmtUsr->execute();
+$result = $stmtUsr->get_result();
 
-if (mysqli_num_rows($result) == true) {
+if ($result && $result->num_rows > 0) {
   while ($row = $result->fetch_assoc()) {
     $usr_id = $row["usr_id"];
     $usr_name = $row["usr_name"];
@@ -52,6 +54,7 @@ if (mysqli_num_rows($result) == true) {
     $usr_right = $row["usr_right"];
   }
 }
+$stmtUsr->close();
 $conn->close();
 ?>
 <html lang="es">

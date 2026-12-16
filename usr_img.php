@@ -1,31 +1,43 @@
 <?php
+session_start();
+if (empty($_SESSION['loggedin'])) {
+    header('Location: login.php');
+    exit();
+}
+
 $logo_arch = 'images/minilogo.png';
-if(file_exists("config.php"))
-{include("config.php");} else {
-  // header( "Location: install.php" );
+if (file_exists("config.php")) {
+    include("config.php");
 }
 include("func_img.php");
 
-$nombre = $_FILES['file-upload']['name'];
-$usr_id = $_POST['image_usr_id'];
-$nombrer = "images/usr/" . $usr_id . "-" . strtolower($nombre);
+$usr_id = (int) ($_POST['image_usr_id'] ?? 0);
+$tmpFile = $_FILES['file-upload']['tmp_name'] ?? '';
+$origName = $_FILES['file-upload']['name'] ?? '';
 
-$ruta = $nombrer ;// $_FILES['imagen']['name'];
-$resultado = @move_uploaded_file($_FILES["file-upload"]["tmp_name"], $ruta);
+if ($usr_id > 0 && is_uploaded_file($tmpFile) && @getimagesize($tmpFile) !== false) {
+    $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+        $ext = 'jpg';
+    }
+    $nombrer = "images/usr/" . $usr_id . "-" . hash('sha256', $origName . microtime(true)) . "." . $ext;
+    $resultado = @move_uploaded_file($tmpFile, $nombrer);
 
-if (!empty($resultado)){
-    mb_internal_encoding('UTF-8');
-    mb_http_output('UTF-8');
-    $conn = new mysqli($db_server, $db_user,$db_pass,$db_name,$db_serverport);
-    mysqli_set_charset($conn,'utf8');
-    $sql = "UPDATE " . $table_pre . "usr set usr_image = 'images/usr/" . $usr_id . "-" . strtolower($nombre) . "' WHERE usr_id=" . $usr_id;
+    if (!empty($resultado)) {
+        mb_internal_encoding('UTF-8');
+        mb_http_output('UTF-8');
+        $conn = new mysqli($db_server, $db_user, $db_pass, $db_name, $db_serverport);
+        mysqli_set_charset($conn, 'utf8');
 
-    $result = $conn->query($sql);
-    $conn->close();
+        $stmt = $conn->prepare("UPDATE " . $table_pre . "usr SET usr_image = ? WHERE usr_id = ?");
+        $stmt->bind_param("si", $nombrer, $usr_id);
+        $stmt->execute();
+        $stmt->close();
+        $conn->close();
 
-    crop_image_square($nombrer);
-    resize_image($nombrer,750,750);
-    // add_logo_image($nombrer,$logo_arch , $nombrer);
+        crop_image_square($nombrer);
+        resize_image($nombrer, 750, 750);
+    }
 }
 header('Location: index.php');
 ?>
