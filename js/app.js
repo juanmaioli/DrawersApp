@@ -707,15 +707,17 @@ async function getStatistics(usuarioId,totalRecords) {
   statisticsPrice.innerHTML = `<h1 class="text-white display-3"><i class="fa-regular fa-sack-dollar"></i>&nbsp;Full Value: <br>$${priceToJson[0].total}</h1>`
   const urlCategoryPrice  = `./api/api_drawers.php?id=categoryprice-${totalRecords}`
   const responseCategoryPrice = await fetch(urlCategoryPrice)
+  const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
   const categoryPriceToJson = await responseCategoryPrice.json()
   let bodyTable = ''
   bodyTable = `<h5 class="text-white mb-3">Value By Category</h5><table class="bg-indigo text-white text-center" style="width:100%">
   <thead class="small"><th class="text-start" style="width:80%">Category</th><th class="text-end" colspan="2">Price U$S</th></thead><tbody class="small">`
   for(const fila of categoryPriceToJson){
-    bodyTable  +=`<tr class="border-bottom"><td class="text-start">
-    <a href='items.php?id=${fila.ID}' class="text-white text-decoration-none">${fila.Categoria}</a>
+    const idSafe = encodeURIComponent(fila.ID ?? '')
+    bodyTable += `<tr class="border-bottom"><td class="text-start">
+    <a href='items.php?id=${idSafe}' class="text-white text-decoration-none">${escHtml(fila.Categoria)}</a>
     </td><td class="text-start" style="width:5%">$</td><td class="text-end">
-    <a href='items.php?id=${fila.ID}' class="text-white text-decoration-none">${fila.category_price}</a>
+    <a href='items.php?id=${idSafe}' class="text-white text-decoration-none">${escHtml(fila.category_price)}</a>
     </td></tr>`
   }
   statisticsCategoryPrice.innerHTML += `${bodyTable}</tbody></table>`
@@ -728,9 +730,10 @@ async function getStatistics(usuarioId,totalRecords) {
   <th class="text-start">Category</th><th class="text-end">Total Items</th>
   </thead><tbody class="small">`
   for(const fila of categoryTotalToJson){
-    bodyTable  +=`<tr class="border-bottom">
-    <td class="text-start"><a href='items.php?id=${fila.ID}' class="text-white text-decoration-none">${fila.Categoria}</a></td>
-    <td class="text-end"><a href='items.php?id=${fila.ID}' class="text-white text-decoration-none">${fila.Total}</a></td></tr>`
+    const idSafe = encodeURIComponent(fila.ID ?? '')
+    bodyTable += `<tr class="border-bottom">
+    <td class="text-start"><a href='items.php?id=${idSafe}' class="text-white text-decoration-none">${escHtml(fila.Categoria)}</a></td>
+    <td class="text-end"><a href='items.php?id=${idSafe}' class="text-white text-decoration-none">${escHtml(fila.Total)}</a></td></tr>`
   }
   statisticsCategoryTotal.innerHTML += `${bodyTable}</tbody></table>`
 }
